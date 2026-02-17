@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="theme-color" content="#166534" />
+    <title>BlindShop - Professional POS</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.9.2/html2pdf.bundle.min.js"></script>
+    
+    <style>
+        body { font-family: system-ui, -apple-system, sans-serif; }
+        input, select, button, border, table { border-radius: 0.5rem; }
+        .tab-button { padding: 1rem 1.25rem; font-weight: 600; color: #64748b; border-bottom: 2px solid transparent; }
+        .tab-button.active { color: #166534; border-bottom-color: #166534; background-color: #f0fdf4; }
+        .hidden { display: none !important; }
+        
+        .form-label { display: block; font-size: 0.85rem; font-weight: 800; color: #166534; margin-bottom: 0.35rem; }
+        .form-input { border: 1px solid #e2e8f0; background: #f8fafc; padding: 0.65rem; width: 100%; outline: none; transition: all 0.2s; height: 45px; }
+        .form-input:focus { border-color: #166534; background: white; box-shadow: 0 0 0 2px rgba(22, 101, 52, 0.1); }
+        .form-input[readonly] { background: #f1f5f9; cursor: not-allowed; }
+        
+        .card { background: white; padding: 1.5rem; border-radius: 0.75rem; border: 1px solid #dcfce7; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05); }
+        .section-title { font-size: 1.25rem; font-weight: 700; color: #166534; margin-bottom: 1rem; }
+        
+        table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+        th { background-color: #2d6a4f; color: white; padding: 0.75rem; text-align: left; font-weight: 600; }
+        td { border-bottom: 1px solid #e2e8f0; padding: 0.75rem; }
+        tr:nth-child(even) { background-color: #f8fafc; }
+
+        .btn-green { background-color: #2d6a4f; color: white; font-weight: 700; transition: background 0.2s; }
+        .btn-green:hover { background-color: #1b4332; }
+        
+        .stat-box { background: #f8fafc; border: 1px solid #e2e8f0; padding: 1rem; border-radius: 0.5rem; text-align: left; }
+        .stat-label { font-size: 0.75rem; font-weight: 800; color: #475569; margin-bottom: 0.25rem; }
+        .stat-value { font-size: 1.15rem; font-weight: 700; color: #1e293b; min-height: 1.75rem; }
+
+        @media print { .no-print { display: none !important; } }
+    </style>
+</head>
+<body class="bg-[#f0f4f0] text-slate-900">
+
+    <!-- Login -->
+    <div id="login-section" class="flex items-center justify-center min-h-screen bg-green-900 p-4">
+        <div class="bg-white p-8 rounded-2xl shadow-2xl w-full max-w-md">
+            <h1 class="text-3xl font-bold text-center text-green-800 mb-6">BlindShop</h1>
+            <input type="password" id="password" inputmode="numeric" class="form-input text-center text-2xl tracking-[0.5em] mb-4" placeholder="••••••">
+            <button onclick="checkLogin()" class="btn-green w-full py-4 rounded-xl text-lg">Login</button>
+        </div>
+    </div>
+
+    <!-- App -->
+    <div id="app" class="hidden">
+        <header class="bg-white border-b px-6 py-4 flex justify-between items-center sticky top-0 z-50 no-print">
+            <div class="flex items-center gap-2">
+                <div class="w-8 h-8 bg-green-800 rounded-full"></div>
+                <h1 class="text-xl font-bold text-green-800">BlindShop POS</h1>
+            </div>
+            <div class="flex gap-3">
+                <button onclick="location.reload()" class="text-slate-400 text-sm">Logout</button>
+            </div>
+        </header>
+
+        <nav class="bg-white border-b flex overflow-x-auto no-print">
+            <button class="tab-button active" onclick="switchTab('sales')">Daily Entry</button>
+            <button class="tab-button admin-only" onclick="switchTab('staff')">Staff Management</button>
+            <button class="tab-button admin-only" onclick="switchTab('business')">Business Summary</button>
+            <button class="tab-button admin-only" onclick="switchTab('settings')">Settings</button>
+        </nav>
+
+        <main class="p-4 max-w-7xl mx-auto space-y-6">
+            
+            <!-- Daily Entry Tab -->
+            <div id="sales-tab" class="tab-content space-y-6">
+                <div class="card no-print">
+                    <h2 class="section-title">Daily Entry</h2>
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        <div><label class="form-label">No:</label><input type="text" id="entry-no-display" class="form-input" readonly></div>
+                        <div><label class="form-label">Date:</label><input type="date" id="entry-date" class="form-input" onchange="render()"></div>
+                        <div><label class="form-label">Staff Name:</label><select id="entry-staff" class="form-input"></select></div>
+                        <div><label class="form-label">Package:</label><select id="entry-package" onchange="handlePackageChange()" class="form-input"></select></div>
+                        <div><label class="form-label">Time In:</label><input type="time" id="entry-time-in" class="form-input"></div>
+                        <div><label class="form-label">Time Out:</label><input type="time" id="entry-time-out" class="form-input"></div>
+                        <div><label class="form-label">Commission (RM):</label><input type="text" id="entry-comm" class="form-input" readonly></div>
+                        <div><label class="form-label">Payment:</label><select id="entry-payment" class="form-input"><option value="Cash">Cash</option><option value="Online">Online</option></select></div>
+                        <div><label class="form-label">Customer:</label><select id="entry-customer" class="form-input"><option value="New">New</option><option value="Regular">Regular</option></select></div>
+                        <div><label class="form-label">Gender:</label><select id="entry-gender" class="form-input"><option value="Male">Male</option><option value="Female">Female</option></select></div>
+                        <div class="flex items-center pt-8">
+                            <label class="flex items-center gap-2 cursor-pointer font-bold text-green-900">
+                                <input type="checkbox" id="entry-booking" class="w-6 h-6 accent-green-700">
+                                <span>Booking</span>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="mt-6 flex justify-center gap-4">
+                        <button onclick="addEntry()" class="btn-green px-12 py-3 text-lg rounded-xl shadow-lg uppercase tracking-wide">Save Entry</button>
+                    </div>
+                </div>
+
+                <div class="card p-0 overflow-hidden" id="printable-report">
+                    <div class="p-4 border-b bg-white flex justify-between items-center no-print">
+                        <h2 class="section-title mb-0">Daily Sales Summary</h2>
+                        <div class="flex gap-2">
+                            <button onclick="window.print()" class="p-2 border rounded">🖨️</button>
+                            <button onclick="generateA4Report()" class="p-2 border rounded">📥</button>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 md:grid-cols-5 divide-x border-b bg-slate-50">
+                        <div class="p-4"><p class="text-[10px] font-bold text-slate-500 uppercase">Filter By Staff:</p><select id="summary-filter" onchange="render()" class="text-sm border-none bg-transparent font-bold w-full outline-none"></select></div>
+                        <div class="p-4 text-center"><p class="text-[10px] font-bold text-slate-500 uppercase">Total Cash</p><p id="stat-cash" class="text-lg font-bold">RM 0.00</p></div>
+                        <div class="p-4 text-center"><p class="text-[10px] font-bold text-slate-500 uppercase">Total Online</p><p id="stat-online" class="text-lg font-bold">RM 0.00</p></div>
+                        <div class="p-4 text-center text-green-800"><p class="text-[10px] font-bold uppercase">Total Sales</p><p id="stat-sales" class="text-lg font-bold">RM 0.00</p></div>
+                        <div class="p-4 text-center text-blue-800"><p class="text-[10px] font-bold uppercase">Total Comm</p><p id="stat-comm" class="text-lg font-bold">RM 0.00</p></div>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table>
+                            <thead><tr><th>No</th><th>Date</th><th>Staff</th><th>Package</th><th>In</th><th>Out</th><th>Comm</th><th>Payment</th><th>Book</th><th class="no-print text-center">Actions</th></tr></thead>
+                            <tbody id="sales-table-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Staff Management Tab -->
+            <div id="staff-tab" class="tab-content hidden space-y-8">
+                <!-- Staff Directory -->
+                <div class="card">
+                    <h2 class="section-title">Staff Directory</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                        <input type="text" id="staff-name-input" class="form-input" placeholder="Name">
+                        <input type="text" id="staff-phone-input" class="form-input" placeholder="Phone No">
+                        <button onclick="addStaff()" class="btn-green px-4 rounded-lg font-bold">Add Staff</button>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="text-sm">
+                            <thead><tr><th>Name</th><th>Phone No</th><th class="text-center">Working Days</th><th class="text-center">Actions</th></tr></thead>
+                            <tbody id="staff-list-table"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Commission Summary -->
+                <div class="card" id="commission-summary-card">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="section-title">Commission Summary</h2>
+                        <div class="flex gap-2">
+                            <button onclick="window.print()" class="p-1 border rounded">🖨️</button>
+                            <button onclick="exportCommPDF()" class="p-1 border rounded">📥</button>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4 no-print">
+                        <div>
+                            <label class="form-label">Filter by Staff:</label>
+                            <select id="comm-filter-staff" class="form-input"></select>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="form-label">Filter by Date Range:</label>
+                                <input type="date" id="comm-start" class="form-input">
+                            </div>
+                            <div>
+                                <label class="form-label opacity-0">End Date</label>
+                                <input type="date" id="comm-end" class="form-input">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex justify-center mb-6 no-print">
+                        <button onclick="calculateCommissionSummary()" class="btn-green px-8 py-2 rounded-lg">Apply Filter</button>
+                    </div>
+                    <div class="bg-slate-50 p-6 rounded-lg border">
+                        <p class="stat-label">Total Commission:</p>
+                        <p id="total-comm-display" class="text-2xl font-bold text-slate-800">RM 0.00</p>
+                    </div>
+                </div>
+
+                <!-- Staff Advance Management -->
+                <div class="card" id="advance-management-card">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="section-title">Staff Advance Management</h2>
+                        <div class="flex gap-2">
+                            <button onclick="window.print()" class="p-1 border rounded">🖨️</button>
+                            <button onclick="exportAdvancePDF()" class="p-1 border rounded">📥</button>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6 no-print">
+                        <div>
+                            <label class="form-label">Date:</label>
+                            <input type="date" id="adv-date" class="form-input">
+                        </div>
+                        <div>
+                            <label class="form-label">Staff Name:</label>
+                            <select id="adv-staff" class="form-input"></select>
+                        </div>
+                        <div>
+                            <label class="form-label">Advance (RM):</label>
+                            <div class="flex gap-2">
+                                <input type="number" id="adv-amount" class="form-input" placeholder="e.g., 1000">
+                                <button onclick="addAdvance()" class="btn-green px-4 rounded-lg font-bold min-w-[120px]">Add Advance</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="text-sm">
+                            <thead><tr><th>Date</th><th>Staff</th><th>Advance</th><th>Deducted</th><th>Balance</th><th>Status</th><th class="no-print">Actions</th></tr></thead>
+                            <tbody id="advance-table-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Business Summary Tab -->
+            <div id="business-tab" class="tab-content hidden space-y-6">
+                <div class="card">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-2xl font-bold text-green-800">Business Summary</h2>
+                        <div class="flex gap-2 no-print">
+                            <button onclick="window.print()" class="p-2 border rounded-lg hover:bg-slate-50">🖨️</button>
+                            <button onclick="generateBusinessPDF()" class="p-2 border rounded-lg hover:bg-slate-50">📥</button>
+                        </div>
+                    </div>
+
+                    <div id="business-printable">
+                        <div class="mb-6 space-y-4">
+                            <p class="font-bold text-slate-700">Filter Date Range:</p>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <input type="date" id="biz-start" class="form-input">
+                                <input type="date" id="biz-end" class="form-input">
+                            </div>
+                            <button onclick="generateBusinessSummary()" class="btn-green w-full py-3 rounded-xl shadow-lg no-print">Generate Summary</button>
+                        </div>
+
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+                            <div class="stat-box"><p class="stat-label uppercase">Total New:</p><p id="biz-new" class="stat-value">-</p></div>
+                            <div class="stat-box"><p class="stat-label uppercase">Total Regular:</p><p id="biz-reg" class="stat-value">-</p></div>
+                            <div class="stat-box"><p class="stat-label uppercase">Total Male:</p><p id="biz-male" class="stat-value">-</p></div>
+                            <div class="stat-box"><p class="stat-label uppercase">Total Female:</p><p id="biz-female" class="stat-value">-</p></div>
+                            
+                            <div class="stat-box"><p class="stat-label uppercase">Total Bookings:</p><p id="biz-bookings" class="stat-value">-</p></div>
+                            <div class="stat-box"><p class="stat-label uppercase">Highest Package:</p><p id="biz-high-pkg" class="stat-value">-</p></div>
+                            <div class="stat-box"><p class="stat-label uppercase">Highest Perf. Staff:</p><p id="biz-high-perf" class="stat-value">-</p></div>
+                            <div class="stat-box"><p class="stat-label uppercase">Highest Hour Staff:</p><p id="biz-high-hour" class="stat-value">-</p></div>
+                        </div>
+
+                        <div class="space-y-4">
+                            <h3 class="font-bold text-slate-700">Daily Sales Graph</h3>
+                            <div class="border rounded-xl p-4 bg-white min-h-[250px] flex items-end justify-between gap-2" id="sales-graph-container">
+                                <!-- Bars generated via JS -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Settings Tab -->
+            <div id="settings-tab" class="tab-content hidden space-y-6">
+                <div class="card">
+                    <h2 class="section-title">Package Configuration</h2>
+                    <table class="text-xs">
+                        <thead><tr class="bg-slate-100"><th>Package</th><th>Price (RM)</th><th>Comm (RM)</th><th>Dur (m)</th></tr></thead>
+                        <tbody id="settings-table-body"></tbody>
+                    </table>
+                    <button onclick="saveSettings()" class="mt-4 bg-blue-600 text-white px-6 py-3 font-bold w-full rounded-lg shadow-lg">Save Configuration</button>
+                </div>
+
+                <div class="card border-red-100">
+                    <h2 class="section-title text-red-800">Data Management</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="p-4 bg-slate-50 rounded-lg">
+                            <h3 class="font-bold text-sm mb-2 uppercase">Backup & Restore</h3>
+                            <p class="text-xs text-slate-500 mb-4">Download your current database or upload a previous backup file.</p>
+                            <div class="flex flex-col gap-2">
+                                <button onclick="exportData()" class="bg-slate-700 text-white text-xs py-2 px-4 rounded font-bold hover:bg-slate-800">Download Backup (.JSON)</button>
+                                <label class="bg-slate-200 text-slate-700 text-xs py-2 px-4 rounded font-bold text-center cursor-pointer hover:bg-slate-300">
+                                    Restore from File
+                                    <input type="file" id="restore-input" class="hidden" accept=".json" onchange="importData(event)">
+                                </label>
+                            </div>
+                        </div>
+                        <div class="p-4 bg-red-50 rounded-lg border border-red-100">
+                            <h3 class="font-bold text-sm mb-2 text-red-800 uppercase">Factory Reset</h3>
+                            <p class="text-xs text-red-600 mb-4">Warning: This will permanently delete ALL entries, staff members, and advances. This cannot be undone.</p>
+                            <button onclick="wipeAllData()" class="w-full bg-red-600 text-white text-xs py-3 px-4 rounded font-bold hover:bg-red-700 uppercase tracking-widest">Wipe All Data</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Receipt Modal -->
+    <div id="receipt-modal" class="fixed inset-0 hidden z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm no-print">
+        <div class="bg-white p-8 w-full max-w-[320px] shadow-2xl font-mono text-sm">
+            <div class="text-center font-bold text-lg mb-2">BLINDSHOP POS</div>
+            <div id="receipt-content" class="space-y-1"></div>
+            <button onclick="window.print()" class="w-full btn-green py-3 mt-6">PRINT</button>
+            <button onclick="closeReceipt()" class="w-full text-slate-400 py-2">CLOSE</button>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+
+        const DEFAULT_PKGS = {
+            'A': { s: 50, c: 27, d: 60 }, 'B': { s: 70, c: 35, d: 60 }, 'C': { s: 75, c: 41, d: 90 },
+            'D': { s: 100, c: 53, d: 90 }, 'E': { s: 120, c: 62, d: 120 }, 'F': { s: 130, c: 70, d: 120 }
+        };
+
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db_fs = getFirestore(app);
+        const appId = 'blindshop-v10-pro';
+
+        let db = { staff: [], entries: [], advances: [], config: DEFAULT_PKGS };
+        let currentUser = null;
+
+        async function init() {
+            await signInAnonymously(auth);
+            onAuthStateChanged(auth, (user) => {
+                if (user) {
+                    currentUser = user;
+                    const docRef = doc(db_fs, 'artifacts', appId, 'users', user.uid, 'data', 'db');
+                    onSnapshot(docRef, (docSnap) => {
+                        if (docSnap.exists()) {
+                            db = { ...db, ...docSnap.data() };
+                            if(!db.config) db.config = DEFAULT_PKGS;
+                            if(!db.advances) db.advances = [];
+                            if(!db.entries) db.entries = [];
+                            if(!db.staff) db.staff = [];
+                            render();
+                        } else { setDoc(docRef, db); }
+                    }, (err) => console.error("Firestore Error:", err));
+                }
+            });
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('entry-date').value = today;
+            document.getElementById('biz-start').value = today;
+            document.getElementById('biz-end').value = today;
+            document.getElementById('adv-date').value = today;
+            document.getElementById('entry-time-in').value = new Date().toTimeString().slice(0,5);
+        }
+
+        async function save() {
+            if (!currentUser) return;
+            const docRef = doc(db_fs, 'artifacts', appId, 'users', currentUser.uid, 'data', 'db');
+            await setDoc(docRef, db);
+        }
+
+        window.exportData = () => {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(db, null, 2));
+            const downloadAnchorNode = document.createElement('a');
+            downloadAnchorNode.setAttribute("href", dataStr);
+            downloadAnchorNode.setAttribute("download", `blindshop_backup_${new Date().toISOString().split('T')[0]}.json`);
+            document.body.appendChild(downloadAnchorNode);
+            downloadAnchorNode.click();
+            downloadAnchorNode.remove();
+        };
+
+        window.importData = (event) => {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const imported = JSON.parse(e.target.result);
+                    if (confirm("Are you sure you want to restore this data? Current data will be overwritten.")) {
+                        db = imported;
+                        save();
+                        alert("Data restored successfully!");
+                    }
+                } catch (err) {
+                    alert("Invalid backup file.");
+                }
+            };
+            reader.readAsText(file);
+        };
+
+        window.wipeAllData = () => {
+            if (confirm("🚨 DANGER: This will delete EVERYTHING.\n\nType 'DELETE' to confirm:")) {
+                const check = prompt("Type 'DELETE' below to proceed:");
+                if (check === 'DELETE') {
+                    db = { staff: [], entries: [], advances: [], config: DEFAULT_PKGS };
+                    save();
+                    alert("All data has been wiped. App is now clean.");
+                }
+            }
+        };
+
+        window.handlePackageChange = () => {
+            const pkgKey = document.getElementById('entry-package').value;
+            if(!pkgKey) return;
+            const pkg = db.config[pkgKey];
+            document.getElementById('entry-comm').value = pkg.c;
+            const timeIn = document.getElementById('entry-time-in').value;
+            if(timeIn) {
+                const [h, m] = timeIn.split(':').map(Number);
+                const date = new Date();
+                date.setHours(h, m + pkg.d, 0);
+                document.getElementById('entry-time-out').value = date.toTimeString().slice(0,5);
+            }
+        };
+
+        window.addEntry = () => {
+            const staff = document.getElementById('entry-staff').value;
+            const pkg = document.getElementById('entry-package').value;
+            if(!staff || !pkg) return alert("Select staff and package");
+            const date = document.getElementById('entry-date').value;
+            const count = db.entries.filter(e => e.date === date).length;
+            db.entries.push({
+                id: Date.now(), entryNo: count + 1, date, staff, package: pkg,
+                timeIn: document.getElementById('entry-time-in').value,
+                timeOut: document.getElementById('entry-time-out').value,
+                payment: document.getElementById('entry-payment').value,
+                customer: document.getElementById('entry-customer').value,
+                gender: document.getElementById('entry-gender').value,
+                booking: document.getElementById('entry-booking').checked,
+                sales: db.config[pkg].s, comm: db.config[pkg].c
+            });
+            save();
+        };
+
+        window.calculateCommissionSummary = () => {
+            const staff = document.getElementById('comm-filter-staff').value;
+            const start = document.getElementById('comm-start').value;
+            const end = document.getElementById('comm-end').value;
+
+            let filtered = db.entries;
+            if (staff) filtered = filtered.filter(e => e.staff === staff);
+            if (start) filtered = filtered.filter(e => e.date >= start);
+            if (end) filtered = filtered.filter(e => e.date <= end);
+
+            const total = filtered.reduce((sum, e) => sum + (e.comm || 0), 0);
+            document.getElementById('total-comm-display').innerText = `RM ${total.toFixed(2)}`;
+        };
+
+        window.generateBusinessSummary = () => {
+            const start = document.getElementById('biz-start').value;
+            const end = document.getElementById('biz-end').value;
+            const filtered = db.entries.filter(e => e.date >= start && e.date <= end);
+            
+            document.getElementById('biz-new').innerText = filtered.filter(e => e.customer === 'New').length;
+            document.getElementById('biz-reg').innerText = filtered.filter(e => e.customer === 'Regular').length;
+            document.getElementById('biz-male').innerText = filtered.filter(e => e.gender === 'Male').length;
+            document.getElementById('biz-female').innerText = filtered.filter(e => e.gender === 'Female').length;
+            document.getElementById('biz-bookings').innerText = filtered.filter(e => e.booking).length;
+
+            const pkgCounts = {};
+            const staffCounts = {};
+            const staffHours = {};
+            const dailySales = {};
+
+            filtered.forEach(e => {
+                pkgCounts[e.package] = (pkgCounts[e.package] || 0) + 1;
+                staffCounts[e.staff] = (staffCounts[e.staff] || 0) + 1;
+                staffHours[e.staff] = (staffHours[e.staff] || 0) + (db.config[e.package]?.d || 0);
+                dailySales[e.date] = (dailySales[e.date] || 0) + (e.sales || 0);
+            });
+
+            const topPkg = Object.entries(pkgCounts).sort((a,b)=>b[1]-a[1])[0]?.[0] || '-';
+            const topPerf = Object.entries(staffCounts).sort((a,b)=>b[1]-a[1])[0]?.[0] || '-';
+            const topHourStaff = Object.entries(staffHours).sort((a,b)=>b[1]-a[1])[0];
+            const topHourDisplay = topHourStaff ? `${topHourStaff[0]} (${(topHourStaff[1]/60).toFixed(1)}h)` : '-';
+
+            document.getElementById('biz-high-pkg').innerText = topPkg !== '-' ? `Package ${topPkg}` : '-';
+            document.getElementById('biz-high-perf').innerText = topPerf;
+            document.getElementById('biz-high-hour').innerText = topHourDisplay;
+
+            const graphCont = document.getElementById('sales-graph-container');
+            const dates = Object.keys(dailySales).sort();
+            const maxSales = Math.max(...Object.values(dailySales), 1);
+            
+            graphCont.innerHTML = dates.map(d => {
+                const height = (dailySales[d] / maxSales) * 100;
+                return `
+                    <div class="flex-1 flex flex-col items-center gap-1">
+                        <div class="text-[8px] font-bold text-slate-400">RM${dailySales[d]}</div>
+                        <div class="w-full bg-green-600 rounded-t-sm transition-all duration-500" style="height: ${height}%"></div>
+                        <div class="text-[8px] font-bold whitespace-nowrap overflow-hidden text-slate-500 rotate-45 mt-2">${d.split('-').slice(1).join('/')}</div>
+                    </div>
+                `;
+            }).join('');
+        };
+
+        function render() {
+            const filterDate = document.getElementById('entry-date').value;
+            const staffFilter = document.getElementById('summary-filter').value;
+            let filtered = db.entries.filter(e => e.date === filterDate);
+            if(staffFilter) filtered = filtered.filter(e => e.staff === staffFilter);
+            
+            document.getElementById('sales-table-body').innerHTML = filtered.map(e => `
+                <tr>
+                    <td class="font-bold">${e.entryNo}</td>
+                    <td class="text-slate-400">${e.date}</td>
+                    <td class="font-bold">${e.staff}</td>
+                    <td><span class="bg-slate-100 px-2 py-0.5 rounded text-[10px] font-bold">PKG ${e.package}</span></td>
+                    <td>${e.timeIn}</td>
+                    <td class="text-red-600 font-bold">${e.timeOut}</td>
+                    <td class="text-blue-600">RM ${e.comm}</td>
+                    <td><span class="text-[10px] font-bold px-2 py-0.5 rounded ${e.payment === 'Cash' ? 'bg-green-50 text-green-700' : 'bg-blue-50 text-blue-700'}">${e.payment}</span></td>
+                    <td>${e.booking ? '✅' : ''}</td>
+                    <td class="no-print text-center">
+                        <button onclick="showReceipt(${e.id})" class="mr-2">📄</button>
+                        <button onclick="deleteEntry(${e.id})" class="text-red-400">🗑️</button>
+                    </td>
+                </tr>
+            `).reverse().join('');
+
+            document.getElementById('stat-cash').innerText = `RM ` + filtered.filter(e=>e.payment==='Cash').reduce((a,b)=>a+b.sales,0).toFixed(2);
+            document.getElementById('stat-online').innerText = `RM ` + filtered.filter(e=>e.payment==='Online').reduce((a,b)=>a+b.sales,0).toFixed(2);
+            document.getElementById('stat-sales').innerText = `RM ` + filtered.reduce((a,b)=>a+b.sales,0).toFixed(2);
+            document.getElementById('stat-comm').innerText = `RM ` + filtered.reduce((a,b)=>a+b.comm,0).toFixed(2);
+
+            const staffOptions = db.staff.map(s => `<option value="${s.name}">${s.name}</option>`).join('');
+            document.getElementById('entry-staff').innerHTML = `<option value="">Select Staff</option>` + staffOptions;
+            document.getElementById('adv-staff').innerHTML = `<option value="">Select Staff</option>` + staffOptions;
+            document.getElementById('comm-filter-staff').innerHTML = `<option value="">All Staff</option>` + staffOptions;
+            
+            const oldFilter = document.getElementById('summary-filter').value;
+            document.getElementById('summary-filter').innerHTML = `<option value="">All Staff</option>` + staffOptions;
+            document.getElementById('summary-filter').value = oldFilter;
+            
+            document.getElementById('entry-package').innerHTML = `<option value="">Select Package</option>` + 
+                Object.keys(db.config).map(k => `<option value="${k}">Package ${k} - RM${db.config[k].s}</option>`).join('');
+
+            document.getElementById('staff-list-table').innerHTML = db.staff.map((s,i) => `
+                <tr>
+                    <td class="font-bold">${s.name}</td>
+                    <td>${s.phone || '-'}</td>
+                    <td class="text-center">
+                        <div class="flex items-center justify-center gap-2">
+                            <button onclick="updateWorkingDays(${i},-1)" class="w-5 h-5 bg-slate-200 rounded text-xs">-</button>
+                            <span class="w-6 font-bold">${s.workingDays || 0}</span>
+                            <button onclick="updateWorkingDays(${i},1)" class="w-5 h-5 bg-slate-200 rounded text-xs">+</button>
+                        </div>
+                    </td>
+                    <td class="text-center"><button onclick="if(confirm('Delete?')) {db.staff.splice(${i},1);save();}" class="text-red-400">🗑️</button></td>
+                </tr>
+            `).join('');
+
+            document.getElementById('advance-table-body').innerHTML = db.advances.map((a, i) => {
+                const totalDeducted = a.history.reduce((sum, h) => sum + h.amt, 0);
+                const currentBal = a.amount - totalDeducted;
+                const status = currentBal <= 0 ? '<span class="text-green-600 font-bold">Paid</span>' : '<span class="text-red-600 font-bold">Pending</span>';
+                return `
+                    <tr>
+                        <td class="text-slate-500">${a.date}</td>
+                        <td class="font-bold">${a.staff}</td>
+                        <td>RM ${a.amount.toFixed(2)}</td>
+                        <td>RM ${totalDeducted.toFixed(2)}</td>
+                        <td class="font-bold">RM ${currentBal.toFixed(2)}</td>
+                        <td>${status}</td>
+                        <td class="no-print">
+                            <div class="flex gap-2">
+                                <input type="number" id="deduct-amt-${a.id}" class="w-16 text-xs p-1 border rounded" placeholder="Amt">
+                                <button onclick="payPartialAdvance(${a.id})" class="bg-green-600 text-white px-2 py-1 rounded text-[10px] font-bold">Deduct</button>
+                                <button onclick="if(confirm('Delete?')){db.advances.splice(${i},1);save();}" class="text-red-300">🗑️</button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).reverse().join('');
+            
+            document.getElementById('settings-table-body').innerHTML = Object.keys(db.config).map(k => `
+                <tr>
+                    <td>Package ${k}</td>
+                    <td><input type="number" id="price-${k}" value="${db.config[k].s}" class="w-16 border rounded p-1"></td>
+                    <td><input type="number" id="comm-${k}" value="${db.config[k].c}" class="w-16 border rounded p-1"></td>
+                    <td><input type="number" id="dur-${k}" value="${db.config[k].d}" class="w-16 border rounded p-1"></td>
+                </tr>
+            `).join('');
+
+            document.getElementById('entry-no-display').value = db.entries.filter(e => e.date === filterDate).length + 1;
+        }
+
+        window.exportCommPDF = () => html2pdf().from(document.getElementById('commission-summary-card')).save('CommissionSummary.pdf');
+        window.exportAdvancePDF = () => html2pdf().from(document.getElementById('advance-management-card')).save('AdvanceManagement.pdf');
+        window.generateBusinessPDF = () => html2pdf().from(document.getElementById('business-printable')).save('BusinessSummary.pdf');
+        
+        window.saveSettings = () => {
+            const newConfig = {};
+            Object.keys(db.config).forEach(k => {
+                newConfig[k] = {
+                    s: parseFloat(document.getElementById(`price-${k}`).value),
+                    c: parseFloat(document.getElementById(`comm-${k}`).value),
+                    d: parseInt(document.getElementById(`dur-${k}`).value)
+                };
+            });
+            db.config = newConfig;
+            save(); alert("Settings Updated!");
+        };
+
+        window.addAdvance = () => {
+            const staff = document.getElementById('adv-staff').value;
+            const amt = parseFloat(document.getElementById('adv-amount').value);
+            const date = document.getElementById('adv-date').value;
+            if(!staff || !amt || !date) return alert("Missing amount, date or staff selection");
+            db.advances.push({ id: Date.now(), date, staff, amount: amt, history: [] });
+            document.getElementById('adv-amount').value = '';
+            save();
+        };
+
+        window.payPartialAdvance = (id) => {
+            const adv = db.advances.find(a => a.id === id);
+            const cur = adv.amount - adv.history.reduce((s, h) => s + h.amt, 0);
+            const input = document.getElementById(`deduct-amt-${id}`);
+            const payAmt = parseFloat(input.value);
+            
+            if(payAmt > 0 && payAmt <= cur) { 
+                adv.history.push({ date: new Date().toLocaleDateString(), amt: payAmt }); 
+                input.value = '';
+                save(); 
+            } else {
+                alert("Invalid amount.");
+            }
+        };
+
+        window.checkLogin = () => {
+            const pw = document.getElementById('password').value;
+            if (pw === '320408' || pw === '505050') {
+                document.getElementById('login-section').classList.add('hidden');
+                document.getElementById('app').classList.remove('hidden');
+                if(pw === '505050') document.querySelectorAll('.admin-only').forEach(x=>x.classList.add('hidden'));
+                render();
+            }
+        };
+
+        window.showReceipt = (id) => {
+            const e = db.entries.find(x => x.id === id);
+            document.getElementById('receipt-content').innerHTML = `
+                <div class="flex justify-between"><span>DATE:</span><span>${e.date}</span></div>
+                <div class="flex justify-between"><span>TIME:</span><span>${e.timeIn}-${e.timeOut}</span></div>
+                <div class="flex justify-between"><span>STAFF:</span><span>${e.staff}</span></div>
+                <div class="border-b my-2"></div>
+                <div class="flex justify-between font-bold text-base"><span>PKG ${e.package}:</span><span>RM ${e.sales}</span></div>
+                <div class="flex justify-between"><span>TYPE:</span><span>${e.customer}</span></div>
+            `;
+            document.getElementById('receipt-modal').classList.remove('hidden');
+        };
+
+        window.generateA4Report = () => html2pdf().from(document.getElementById('printable-report')).save('DailyReport.pdf');
+        window.closeReceipt = () => document.getElementById('receipt-modal').classList.add('hidden');
+        window.switchTab = (id) => { 
+            document.querySelectorAll('.tab-content').forEach(x=>x.classList.add('hidden')); 
+            document.querySelectorAll('.tab-button').forEach(x=>x.classList.remove('active'));
+            document.getElementById(id+'-tab').classList.remove('hidden'); 
+            event.target.classList.add('active');
+        };
+        window.addStaff = () => { 
+            const n = document.getElementById('staff-name-input').value.trim(); 
+            const p = document.getElementById('staff-phone-input').value.trim();
+            if(n){ 
+                db.staff.push({name:n, phone:p, workingDays: 0}); 
+                document.getElementById('staff-name-input').value=''; 
+                document.getElementById('staff-phone-input').value='';
+                save(); 
+            } 
+        };
+        window.deleteEntry = (id) => { if(confirm('Delete?')){db.entries=db.entries.filter(x=>x.id!==id); save();}};
+        window.updateWorkingDays = (index, delta) => { db.staff[index].workingDays = Math.max(0, (db.staff[index].workingDays || 0) + delta); save(); };
+
+        init();
+    </script>
+</body>
+</html>
